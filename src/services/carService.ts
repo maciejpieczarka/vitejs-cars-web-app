@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { Car, NewCar } from '../models/Car';
 
-import { apiClient } from '../api/apiCLient';
+import { apiClient } from '../api/apiClient';
 
 function createServiceError(err: unknown, message: string): Error {
   if (axios.isAxiosError(err)) {

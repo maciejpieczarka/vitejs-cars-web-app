@@ -5,13 +5,14 @@ import { persist } from 'zustand/middleware';
 interface CarUiStore {
   searchTerm: string;
   showFavoritesOnly: boolean;
-  favoriteCarIds: string[];
+  //user
+  favoriteCarIdsByUser: Record<string, string[]>;
 
   setSearchTerm: (val: string) => void;
   setShowFavoritesOnly: (val: boolean) => void;
-  toggleFavorite: (id: string) => void;
-  removeFavorite: (id: string) => void;
-  clearFavorites: () => void;
+  toggleFavorite: (userId: string, id: string) => void;
+  removeFavorite: (userId: string, id: string) => void;
+  clearFavorites: (userId: string) => void;
 }
 
 export const useCarUiStore = create<CarUiStore>()(
@@ -19,7 +20,7 @@ export const useCarUiStore = create<CarUiStore>()(
     set => ({
       searchTerm: '',
       showFavoritesOnly: false,
-      favoriteCarIds: [],
+      favoriteCarIdsByUser: {},
 
       setSearchTerm: term => {
         set({
@@ -32,28 +33,45 @@ export const useCarUiStore = create<CarUiStore>()(
           showFavoritesOnly: val
         });
       },
-      toggleFavorite: id => {
-        set(state => ({
-          favoriteCarIds: state.favoriteCarIds.includes(id)
-            ? state.favoriteCarIds.filter(item => item !== id)
-            : [...state.favoriteCarIds, id]
-        }));
-      },
-      removeFavorite: id => {
-        set(state => ({
-          favoriteCarIds: state.favoriteCarIds.filter(item => item !== id)
-        }));
-      },
-      clearFavorites: () => {
-        set({
-          favoriteCarIds: []
+      toggleFavorite: (userId, carId) => {
+        set(state => {
+          const current = state.favoriteCarIdsByUser[userId] ?? [];
+          const updated = current.includes(carId)
+            ? current.filter(id => id !== carId)
+            : [...current, carId];
+          return {
+            favoriteCarIdsByUser: {
+              ...state.favoriteCarIdsByUser,
+              [userId]: updated
+            }
+          };
         });
+      },
+      removeFavorite: (userId, carId) => {
+        set(state => {
+          const current = state.favoriteCarIdsByUser[userId] ?? [];
+          return {
+            favoriteCarIdsByUser: {
+              ...state.favoriteCarIdsByUser,
+              [userId]: current.filter(id => id !== carId)
+            }
+          };
+        });
+      },
+
+      clearFavorites: userId => {
+        set(state => ({
+          favoriteCarIdsByUser: {
+            ...state.favoriteCarIdsByUser,
+            [userId]: []
+          }
+        }));
       }
     }),
     {
       name: 'cars-ui-store',
       partialize: state => ({
-        favoriteCarIds: state.favoriteCarIds
+        favoriteCarIdsByUser: state.favoriteCarIdsByUser
       })
     }
   )

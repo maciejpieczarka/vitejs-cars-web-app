@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { FaPlus } from 'react-icons/fa';
 import axios from 'axios';
 import { useCarUiStore } from '../store/useCarUiStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 const CarsPage = () => {
   const [cars, setCars] = useState<Car[]>([]);
@@ -14,13 +15,17 @@ const CarsPage = () => {
   const navigate = useNavigate();
 
   //Zustand
+  const user = useAuthStore(state => state.user);
+  const favoriteCarIdsByUser = useCarUiStore(
+    state => state.favoriteCarIdsByUser
+  );
   const searchTerm = useCarUiStore(state => state.searchTerm);
   const setSearchTerm = useCarUiStore(state => state.setSearchTerm);
   const showFavoritesOnly = useCarUiStore(state => state.showFavoritesOnly);
   const setShowFavoritesOnly = useCarUiStore(
     state => state.setShowFavoritesOnly
   );
-  const favoriteCarIds = useCarUiStore(state => state.favoriteCarIds);
+  const favoriteCarIds = user ? (favoriteCarIdsByUser[user.id] ?? []) : [];
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
@@ -67,6 +72,9 @@ const CarsPage = () => {
     };
   }, []);
 
+  if (!user) {
+    navigate('/login');
+  }
   if (isLoading) {
     return <div>Trwa ladowanie...</div>;
   }
@@ -103,7 +111,14 @@ const CarsPage = () => {
       </div>
       {cars.length > 0 ? (
         visibleCars.map(car => (
-          <CarCard id={car.id} brand={car.brand} model={car.model} />
+          <CarCard
+            id={car.id}
+            brand={car.brand}
+            model={car.model}
+            key={car.id}
+            userId={user ? user.id : null}
+            isFavorite={favoriteCarIds.includes(car.id)}
+          />
         ))
       ) : (
         <p>Brak samochodów w bazie danych.</p>
