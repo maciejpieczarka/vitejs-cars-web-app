@@ -1,44 +1,64 @@
-import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaArrowLeft } from 'react-icons/fa';
+import { Link, useNavigate } from 'react-router';
 import CarForm from '../components/CarForm';
-import { createCar } from '../services/carService';
-import { useNavigate } from 'react-router';
-import type { NewCar } from '../models/Car';
+import type { CarFormValues } from '../models/CarFormValues';
+import { queryKeys } from '../queries/queryKeys';
+import { createCar, getFeatures } from '../services/carService';
 
-export const CreateCarPage: React.FC = () => {
+export default function CreateCarPage() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
-  const handleCreateCar = async (carData: NewCar) => {
-    try {
-      setLoading(true);
-      setError(null);
+  const {
+    data: features = [],
+    isPending: featuresPending,
+    isError: featuresIsError,
+    error: featuresError
+  } = useQuery({
+    queryKey: queryKeys.features,
+    queryFn: ({ signal }) => getFeatures(signal)
+  });
 
-      const createdCar = await createCar(carData);
+  const createMutation = useMutation({
+    mutationFn: createCar,
+    onSuccess: createdCar => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cars
+      });
+
       navigate(`/cars/${createdCar.id}`);
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Wystąpił błąd podczas dodawania pojazdu'
-      );
-    } finally {
-      setLoading(false);
     }
-  };
+  });
+
+  function onSubmit(values: CarFormValues) {
+    createMutation.mutate(values);
+  }
 
   return (
     <div className="max-w-4xl mx-auto">
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      <Link
+        to="/cars"
+        className="mb-6 gap-2 inline-flex items-center text-sm font-semibold text-slate-50 hover:text-slate-300 transition-colors"
+      >
+        <FaArrowLeft aria-hidden="true" />
+        Wróć do listy
+      </Link>
 
       <CarForm
-        title="Utwórz pojazd"
-        onSubmit={handleCreateCar}
-        submitButtonLabel="Dodaj pojazd"
-        isSubmitting={loading}
+        badge="Nowy pojazd"
+        title="Dodaj samochód"
+        features={features}
+        featuresPending={featuresPending}
+        featuresError={featuresIsError ? featuresError.message : null}
+        onSubmit={onSubmit}
+        submitButtonLabel="Dodaj samochód"
+        isSubmitting={createMutation.isPending}
+        submitError={
+          createMutation.isError ? createMutation.error.message : null
+        }
+        cancelTo="/cars"
       />
     </div>
   );
-};
-
-export default CreateCarPage;
+}
