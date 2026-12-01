@@ -1,105 +1,113 @@
-import React, { useState } from 'react';
-import type { Car, NewCar } from '../models/Car';
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { FaExclamationCircle } from 'react-icons/fa';
+import { Link } from 'react-router';
+import { bodyTypeNames, fuelTypeNames, type Car } from '../models/Car';
+import type { CarFormValues } from '../models/CarFormValues';
+import type { Feature } from '../models/Feature';
 
 interface CarFormProps {
-  initialData?: Car | null;
   title: string;
-  onSubmit: (car: NewCar) => Promise<void> | void;
+  badge?: string;
+  initialCar?: Car;
+  features: Feature[];
+  featuresPending: boolean;
+  featuresError?: string | null;
+  onSubmit: (values: CarFormValues) => void;
   submitButtonLabel: string;
   isSubmitting?: boolean;
+  submitError?: string | null;
+  cancelTo?: string;
 }
 
-interface CarFormData {
-  brand: string;
-  model: string;
-  doorsNumber: number;
-  luggageCapacity: number;
-  engineCapacity: number;
-  fuelType: number;
-  productionDate: string;
-  averageFuelConsumption: number;
-  bodyType: number;
-}
+const inputBaseClass =
+  'w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 focus-visible:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400';
 
-const initialFormData = {
-  brand: '',
-  model: '',
-  doorsNumber: 0,
-  luggageCapacity: 0,
-  engineCapacity: 0,
-  fuelType: 0,
-  productionDate: '',
-  averageFuelConsumption: 0,
-  bodyType: 0
-};
-
+/**
+ * Shared React Hook Form component for creating and editing cars,
+ * including numeric coercion (`valueAsNumber`) and feature selection.
+ */
 const CarForm = ({
   title,
-  initialData,
+  badge = 'Pojazd',
+  initialCar,
+  features,
+  featuresPending,
+  featuresError,
   onSubmit,
   submitButtonLabel,
-  isSubmitting = false
+  isSubmitting = false,
+  submitError,
+  cancelTo
 }: CarFormProps) => {
-  const [formData, setFormData] = useState<CarFormData>(() => {
-    if (!initialData) return initialFormData;
-    return {
-      brand: initialData.brand ?? '',
-      model: initialData.model ?? '',
-      doorsNumber: initialData.doorsNumber ?? '',
-      luggageCapacity: initialData.luggageCapacity ?? '',
-      engineCapacity: initialData.engineCapacity ?? '',
-      fuelType: initialData.fuelType ?? '',
-      productionDate: initialData.productionDate
-        ? initialData.productionDate.slice(0, 10)
-        : '',
-      averageFuelConsumption: initialData.averageFuelConsumption ?? '',
-      bodyType: initialData.bodyType ?? ''
-    };
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors }
+  } = useForm<CarFormValues>({
+    defaultValues: {
+      brand: '',
+      model: '',
+      doorsNumber: 5,
+      luggageCapacity: 400,
+      engineCapacity: 1600,
+      fuelType: 0,
+      productionDate: '',
+      averageFuelConsumption: 6.5,
+      bodyType: 0,
+      featureIds: []
+    }
   });
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
-    const { name, value, type } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]:
-        type === 'number' || name === 'fuelType' || name === 'bodyType'
-          ? value === ''
-            ? ''
-            : Number(value)
-          : value
-    }));
-  };
+  useEffect(() => {
+    if (!initialCar) {
+      return;
+    }
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const payload: NewCar = {
-      brand: formData.brand,
-      model: formData.model,
-      doorsNumber: Number(formData.doorsNumber),
-      luggageCapacity: Number(formData.luggageCapacity),
-      engineCapacity: Number(formData.engineCapacity),
-      fuelType: Number(formData.fuelType),
-      productionDate: formData.productionDate,
-      averageFuelConsumption: Number(formData.averageFuelConsumption),
-      bodyType: Number(formData.bodyType)
-    };
-
-    await onSubmit(payload);
-  };
+    reset({
+      brand: initialCar.brand,
+      model: initialCar.model,
+      doorsNumber: initialCar.doorsNumber,
+      luggageCapacity: initialCar.luggageCapacity,
+      engineCapacity: initialCar.engineCapacity,
+      fuelType: initialCar.fuelType,
+      productionDate: initialCar.productionDate.substring(0, 10),
+      averageFuelConsumption: initialCar.averageFuelConsumption,
+      bodyType: initialCar.bodyType,
+      featureIds: initialCar.features.map(feature => feature.id)
+    });
+  }, [initialCar, reset]);
 
   return (
     <form
-      onSubmit={handleSubmit}
-      className="bg-white rounded-2xl shadow-sm shadow-slate-50 border border-slate-200 overflow-hidden text-slate-900"
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="bg-white rounded-2xl shadow-xl shadow-black/20 border border-slate-200 overflow-hidden text-slate-900"
     >
-      <div className="relative bg-linear-to-br from-gray-900 via-gray-800 to-gray-900 text-slate-50 p-8 sm:p-10">
-        <h1 className="text-2xl sm:text-3xl font-extrabold ">{title}</h1>
+      <div className="relative bg-linear-to-br from-gray-900 via-gray-800 to-gray-900 text-slate-50 p-7 sm:p-9">
+        <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-400/10 px-3 py-1 rounded-full border border-emerald-400/20">
+          {badge}
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">
+          {title}
+        </h1>
       </div>
 
-      <div className="px-8 sm:px-10 py-6">
+      <div className="p-7 sm:p-9 space-y-6">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          >
+            <FaExclamationCircle
+              className="mt-0.5 shrink-0 text-rose-600"
+              aria-hidden="true"
+            />
+            <p>{submitError}</p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {/* Marka */}
           <div className="flex flex-col gap-1.5">
@@ -111,14 +119,23 @@ const CarForm = ({
             </label>
             <input
               id="brand"
-              name="brand"
               type="text"
-              value={formData.brand}
-              onChange={handleChange}
               placeholder="np. Toyota, BMW"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.brand ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('brand', {
+                required: 'Marka jest wymagana',
+                minLength: {
+                  value: 2,
+                  message: 'Marka musi mieć co najmniej 2 znaki'
+                }
+              })}
             />
+            {errors.brand && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.brand.message}
+              </p>
+            )}
           </div>
 
           {/* Model */}
@@ -131,14 +148,23 @@ const CarForm = ({
             </label>
             <input
               id="model"
-              name="model"
               type="text"
-              value={formData.model}
-              onChange={handleChange}
               placeholder="np. Corolla, Seria 3"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.model ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('model', {
+                required: 'Model jest wymagany',
+                minLength: {
+                  value: 1,
+                  message: 'Podaj model samochodu'
+                }
+              })}
             />
+            {errors.model && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.model.message}
+              </p>
+            )}
           </div>
 
           {/* Liczba drzwi */}
@@ -151,15 +177,27 @@ const CarForm = ({
             </label>
             <input
               id="doorsNumber"
-              name="doorsNumber"
               type="number"
-              min="1"
-              value={formData.doorsNumber}
-              onChange={handleChange}
-              placeholder="np. 5"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.doorsNumber ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('doorsNumber', {
+                valueAsNumber: true,
+                required: 'Podaj liczbę drzwi',
+                min: {
+                  value: 2,
+                  message: 'Minimum 2 drzwi'
+                },
+                max: {
+                  value: 5,
+                  message: 'Maksimum 5 drzwi'
+                }
+              })}
             />
+            {errors.doorsNumber && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.doorsNumber.message}
+              </p>
+            )}
           </div>
 
           {/* Pojemność bagażnika */}
@@ -168,19 +206,27 @@ const CarForm = ({
               htmlFor="luggageCapacity"
               className="text-xs font-semibold uppercase tracking-wider text-slate-700"
             >
-              Pojemność bagażnika (l) <span className="text-rose-500">*</span>
+              Pojemność bagażnika [l] <span className="text-rose-500">*</span>
             </label>
             <input
               id="luggageCapacity"
-              name="luggageCapacity"
               type="number"
-              min="0"
-              value={formData.luggageCapacity}
-              onChange={handleChange}
-              placeholder="np. 450"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.luggageCapacity ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('luggageCapacity', {
+                valueAsNumber: true,
+                required: 'Podaj pojemność bagażnika',
+                min: {
+                  value: 0,
+                  message: 'Wartość nie może być ujemna'
+                }
+              })}
             />
+            {errors.luggageCapacity && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.luggageCapacity.message}
+              </p>
+            )}
           </div>
 
           {/* Pojemność silnika */}
@@ -189,19 +235,27 @@ const CarForm = ({
               htmlFor="engineCapacity"
               className="text-xs font-semibold uppercase tracking-wider text-slate-700"
             >
-              Pojemność silnika (cm³) <span className="text-rose-500">*</span>
+              Pojemność silnika [cm³] <span className="text-rose-500">*</span>
             </label>
             <input
               id="engineCapacity"
-              name="engineCapacity"
               type="number"
-              min="0"
-              value={formData.engineCapacity}
-              onChange={handleChange}
-              placeholder="np. 1998"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.engineCapacity ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('engineCapacity', {
+                valueAsNumber: true,
+                required: 'Podaj pojemność silnika',
+                min: {
+                  value: 1,
+                  message: 'Wartość musi być dodatnia'
+                }
+              })}
             />
+            {errors.engineCapacity && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.engineCapacity.message}
+              </p>
+            )}
           </div>
 
           {/* Średnie spalanie */}
@@ -210,21 +264,29 @@ const CarForm = ({
               htmlFor="averageFuelConsumption"
               className="text-xs font-semibold uppercase tracking-wider text-slate-700"
             >
-              Średnie spalanie (l/100km){' '}
+              Średnie spalanie [l/100 km]{' '}
               <span className="text-rose-500">*</span>
             </label>
             <input
               id="averageFuelConsumption"
-              name="averageFuelConsumption"
               type="number"
               step="0.1"
-              min="0"
-              value={formData.averageFuelConsumption}
-              onChange={handleChange}
-              placeholder="np. 6.5"
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 placeholder-slate-400 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.averageFuelConsumption ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('averageFuelConsumption', {
+                valueAsNumber: true,
+                required: 'Podaj średnie spalanie',
+                min: {
+                  value: 0.1,
+                  message: 'Wartość musi być dodatnia'
+                }
+              })}
             />
+            {errors.averageFuelConsumption && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.averageFuelConsumption.message}
+              </p>
+            )}
           </div>
 
           {/* Rodzaj paliwa */}
@@ -237,20 +299,16 @@ const CarForm = ({
             </label>
             <select
               id="fuelType"
-              name="fuelType"
-              value={formData.fuelType}
-              onChange={handleChange}
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              className={inputBaseClass}
+              {...register('fuelType', {
+                valueAsNumber: true
+              })}
             >
-              <option value="" disabled>
-                Wybierz rodzaj paliwa...
-              </option>
-              <option value={0}>Benzyna</option>
-              <option value={1}>Diesel</option>
-              <option value={2}>Hybryda</option>
-              <option value={3}>Elektryczny</option>
-              <option value={4}>LPG</option>
+              {Object.entries(fuelTypeNames).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -264,24 +322,20 @@ const CarForm = ({
             </label>
             <select
               id="bodyType"
-              name="bodyType"
-              value={formData.bodyType}
-              onChange={handleChange}
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              className={inputBaseClass}
+              {...register('bodyType', {
+                valueAsNumber: true
+              })}
             >
-              <option value="" disabled>
-                Wybierz typ nadwozia...
-              </option>
-              <option value={1}>Sedan</option>
-              <option value={2}>Kombi</option>
-              <option value={3}>Hatchback</option>
-              <option value={4}>SUV</option>
-              <option value={5}>Coupe</option>
+              {Object.entries(bodyTypeNames).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* Data produkcji - rozciągnięta na 2 kolumny na desktopie */}
+          {/* Data produkcji */}
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <label
               htmlFor="productionDate"
@@ -291,24 +345,85 @@ const CarForm = ({
             </label>
             <input
               id="productionDate"
-              name="productionDate"
               type="date"
-              value={formData.productionDate}
-              onChange={handleChange}
-              required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-sm transition-all outline-none hover:border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+              aria-invalid={errors.productionDate ? 'true' : 'false'}
+              className={inputBaseClass}
+              {...register('productionDate', {
+                required: 'Podaj datę produkcji'
+              })}
             />
+            {errors.productionDate && (
+              <p className="text-xs font-medium text-rose-600">
+                {errors.productionDate.message}
+              </p>
+            )}
           </div>
         </div>
-      </div>
 
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="mx-8 sm:mx-10 mb-6 bg-green-300 hover:bg-green-400 px-4 py-2 rounded-lg"
-      >
-        {isSubmitting ? 'Zapisywanie...' : submitButtonLabel}
-      </button>
+        {/* Wyposażenie */}
+        <fieldset className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+          <legend className="px-1.5 text-xs font-semibold uppercase tracking-wider text-slate-700">
+            Wyposażenie
+          </legend>
+
+          {featuresPending && (
+            <p className="text-sm text-slate-500 mt-1">
+              Ładowanie wyposażenia...
+            </p>
+          )}
+
+          {featuresError && (
+            <p className="text-sm font-medium text-rose-600 mt-1">
+              {featuresError}
+            </p>
+          )}
+
+          {!featuresPending && !featuresError && features.length === 0 && (
+            <p className="text-sm text-slate-500 mt-1">
+              Brak dostępnych opcji wyposażenia.
+            </p>
+          )}
+
+          {!featuresPending && !featuresError && features.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+              {features.map(feature => (
+                <label
+                  key={feature.id}
+                  className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 cursor-pointer hover:border-slate-300 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    value={feature.id}
+                    className="h-4 w-4 rounded accent-emerald-600"
+                    {...register('featureIds')}
+                  />
+                  <span>{feature.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+
+        {/* Przyciski */}
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="min-h-11 rounded-xl bg-emerald-400 hover:bg-emerald-300 active:bg-emerald-500 text-gray-950 font-bold text-sm px-6 py-2.5 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          >
+            {isSubmitting ? 'Zapisywanie...' : submitButtonLabel}
+          </button>
+
+          {cancelTo && (
+            <Link
+              to={cancelTo}
+              className="min-h-11 inline-flex items-center rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold text-sm px-5 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            >
+              Anuluj
+            </Link>
+          )}
+        </div>
+      </div>
     </form>
   );
 };

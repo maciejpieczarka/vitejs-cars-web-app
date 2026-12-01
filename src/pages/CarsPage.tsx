@@ -1,131 +1,182 @@
-import React, { useEffect, useState } from 'react';
-import { getCars } from '../services/carService';
-import type { Car } from '../models/Car';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaExclamationCircle, FaPlus } from 'react-icons/fa';
+import { Link } from 'react-router';
 import CarCard from '../components/CarCard';
-import { useNavigate } from 'react-router';
-import { FaPlus } from 'react-icons/fa';
-import axios from 'axios';
+import { queryKeys } from '../queries/queryKeys';
+import { deleteCar, getCars } from '../services/carService';
+import { useAuthStore } from '../store/useAuthStore';
 import { useCarUiStore } from '../store/useCarUiStore';
 
-const CarsPage = () => {
-  const [cars, setCars] = useState<Car[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
+export default function CarsPage() {
+  const queryClient = useQueryClient();
 
-  //Zustand
+  const {
+    data: cars = [],
+    isPending,
+    isError,
+    error
+  } = useQuery({
+    queryKey: queryKeys.cars,
+    queryFn: ({ signal }) => getCars(signal)
+  });
+
+  const user = useAuthStore(state => state.user);
+
   const searchTerm = useCarUiStore(state => state.searchTerm);
   const setSearchTerm = useCarUiStore(state => state.setSearchTerm);
   const showFavoritesOnly = useCarUiStore(state => state.showFavoritesOnly);
   const setShowFavoritesOnly = useCarUiStore(
     state => state.setShowFavoritesOnly
   );
-  const favoriteCarIds = useCarUiStore(state => state.favoriteCarIds);
+  const favoriteCarIdsByUser = useCarUiStore(
+    state => state.favoriteCarIdsByUser
+  );
+  const removeFavorite = useCarUiStore(state => state.removeFavorite);
+
+  const favoriteCarIds = user ? (favoriteCarIdsByUser[user.id] ?? []) : [];
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteCar,
+    onSuccess: (_data, deletedCarId) => {
+      if (user) {
+        removeFavorite(user.id, deletedCarId);
+      }
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cars
+      });
+    }
+  });
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
   const visibleCars = cars.filter(car => {
-    const matchesSeach =
+    const matchesSearch =
       car.brand.toLowerCase().includes(normalizedSearch) ||
       car.model.toLowerCase().includes(normalizedSearch);
 
     const matchesFavorite =
       !showFavoritesOnly || favoriteCarIds.includes(car.id);
 
-    return matchesSeach && matchesFavorite;
+    return matchesSearch && matchesFavorite;
   });
 
-  const handleDeleteCar = (deletedId: string) => {
-    setCars(prevCars => prevCars.filter(car => car.id !== deletedId));
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadCars() {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        const loadedCars = await getCars(controller.signal);
-        setCars(loadedCars);
-      } catch (err) {
-        if (axios.isCancel(err)) {
-          return;
-        }
-
-        if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError('Wystapil nieznany blad');
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
+  function handleDelete(id: string) {
+    const confirmed = window.confirm(
+      'Czy na pewno chcesz usunąć ten samochód?'
+    );
+    if (!confirmed) {
+      return;
     }
-    loadCars();
 
-    return () => {
-      controller.abort();
-    };
-  }, []);
-
-  if (isLoading) {
-    return <div>Trwa ladowanie...</div>;
+    deleteMutation.mutate(id);
   }
-  if (error) {
-    return <div>{error}</div>;
+
+  if (isPending) {
+    return (
+      <section className="max-w-5xl mx-auto">
+        <div className="rounded-2xl border border-slate-800 bg-gray-900 p-12 text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-emerald-400 border-r-transparent mb-4" />
+          <p className="text-slate-300 font-medium">Ładowanie samochodów...</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (isError) {
+    return (
+      <section className="max-w-5xl mx-auto">
+        <h1 className="text-3xl font-extrabold mb-4">Samochody</h1>
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
+        >
+          <FaExclamationCircle
+            className="mt-0.5 shrink-0 text-rose-400"
+            aria-hidden="true"
+          />
+          <p>{error.message}</p>
+        </div>
+      </section>
+    );
   }
 
   return (
-    <div className="flex items-center flex-col justify-center my-10 px-10 gap-4 overflow-scroll">
-      <div className=" w-full flex items-center py-2 justify-between">
+    <section className="max-w-5xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">
+            Samochody
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Wyświetlono: {visibleCars.length} z {cars.length}
+          </p>
+        </div>
+
+        <Link
+          to="/cars/new"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-gray-950 font-bold text-sm py-2.5 px-4 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+        >
+          <FaPlus aria-hidden="true" />
+          Dodaj samochód
+        </Link>
+      </div>
+
+      {deleteMutation.isError && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
+        >
+          <FaExclamationCircle
+            className="mt-0.5 shrink-0 text-rose-400"
+            aria-hidden="true"
+          />
+          <p>{deleteMutation.error.message}</p>
+        </div>
+      )}
+
+      <search className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-gray-900/70 p-4">
+        <input
+          type="search"
+          aria-label="Szukaj samochodu po marce lub modelu"
+          placeholder="Szukaj po marce lub modelu..."
+          className="w-full sm:max-w-md rounded-xl border border-slate-700 bg-gray-950 px-4 py-2.5 text-sm text-white placeholder:text-slate-400 outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
+          value={searchTerm}
+          onChange={event => setSearchTerm(event.target.value)}
+        />
+
         <label
           htmlFor="favoritesCheckbox"
-          className="inline-flex gap-2 bg-slate-50 py-2 px-4 rounded-2xl"
+          className="inline-flex items-center gap-2.5 rounded-xl border border-slate-700 bg-gray-950 px-4 py-2.5 text-sm font-semibold text-slate-200 cursor-pointer hover:border-slate-600 transition-colors"
         >
           <input
             type="checkbox"
             id="favoritesCheckbox"
-            onChange={e => {
-              setShowFavoritesOnly(e.target.checked);
-            }}
+            checked={showFavoritesOnly}
+            onChange={event => setShowFavoritesOnly(event.target.checked)}
+            className="h-4 w-4 rounded accent-emerald-400"
           />
-          <p className="font-bold text-slate-950">Tylko ulubione</p>
+          <span>Tylko ulubione</span>
         </label>
+      </search>
 
-        <input
-          type="search"
-          placeholder="Szukaj samochodu po marce lub modelu..."
-          className="bg-slate-50 text-slate-950 py-2 px-4 w-1/2 rounded-2xl overflow-hidden"
-          value={searchTerm}
-          onChange={e => {
-            setSearchTerm(e.target.value);
-          }}
-        />
-      </div>
-      {cars.length > 0 ? (
-        visibleCars.map(car => (
-          <CarCard
-            id={car.id}
-            brand={car.brand}
-            model={car.model}
-            onDelete={handleDeleteCar}
-          />
-        ))
+      {visibleCars.length === 0 ? (
+        <div className="rounded-2xl border border-slate-800 bg-gray-900/60 p-10 text-center text-slate-400">
+          Brak samochodów spełniających kryteria.
+        </div>
       ) : (
-        <p>Brak samochodów w bazie danych.</p>
+        <div className="flex flex-col gap-4">
+          {visibleCars.map(car => (
+            <CarCard
+              key={car.id}
+              car={car}
+              onDelete={handleDelete}
+              isDeleting={
+                deleteMutation.isPending && deleteMutation.variables === car.id
+              }
+            />
+          ))}
+        </div>
       )}
-      <button
-        className="inline-flex items-center gap-2 bg-green-300 hover:bg-green-400 text-gray-950 font-semibold py-2 px-4 rounded"
-        onClick={() => navigate('/cars/new')}
-      >
-        <FaPlus />
-        Dodaj samochod
-      </button>
-    </div>
+    </section>
   );
-};
-
-export default CarsPage;
+}
